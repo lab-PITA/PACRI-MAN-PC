@@ -412,7 +412,7 @@ const GAME_CONFIG = {
     TURN_SPEED: Math.PI * 2,// 旋回速度 (90度スナップ時のアニメーション用)
     
     // ゴースト設定
-    GHOST_SPEED_NORMAL: 80,  // ゴーストの基本速度 (プレイヤーより少し遅い)
+    GHOST_SPEED_NORMAL: 100,  // ゴーストの基本速度 (プレイヤーより少し遅い)
     GHOST_SPEED_CHASE: 120,   // 発見時の追跡速度
     GHOST_SPEED_SCARED: 80,   // イジケ状態の速度
     GHOST_SCARED_TIME: 8000,  // イジケ状態の持続時間(ms)
@@ -1572,6 +1572,7 @@ class Player {
         this.makingNoise = false;
         let moveStep = 0;
 
+        // キー入力判定
         if (inputMgr.isDown('KeyW') || inputMgr.isDown('ArrowUp')) {
             moveStep = this.speed * dt;
             this.isMoving = true;
@@ -1583,17 +1584,37 @@ class Player {
         }
 
         if (moveStep !== 0) {
-            const nx = this.x + Math.cos(this.targetAngle) * moveStep;
-            const ny = this.y + Math.sin(this.targetAngle) * moveStep;
-
-            const radius = GAME_CONFIG.TILE_SIZE * 0.2;
             const ts = GAME_CONFIG.TILE_SIZE;
+            const radius = ts * 0.35; // 壁判定の厚み
+            const moveAngle = this.targetAngle;
 
-            if (!this.maze.isWall(Math.floor((nx + Math.sign(Math.cos(this.targetAngle)) * radius) / ts), Math.floor(this.y / ts))) {
+            const nx = this.x + Math.cos(moveAngle) * moveStep;
+            const ny = this.y + Math.sin(moveAngle) * moveStep;
+
+            // ★解決策：移動方向（向き×進む方向）を考慮した符号計算
+            // これにより、後退時（moveStepがマイナス）も後ろ側の壁を正しく判定します
+            const checkDirX = Math.sign(Math.cos(moveAngle) * moveStep);
+            const checkDirY = Math.sign(Math.sin(moveAngle) * moveStep);
+
+            if (!this.maze.isWall(Math.floor((nx + checkDirX * radius) / ts), Math.floor(this.y / ts))) {
                 this.x = nx;
             }
-            if (!this.maze.isWall(Math.floor(this.x / ts), Math.floor((ny + Math.sign(Math.sin(this.targetAngle)) * radius) / ts))) {
+            if (!this.maze.isWall(Math.floor(this.x / ts), Math.floor((ny + checkDirY * radius) / ts))) {
                 this.y = ny;
+            }
+
+            // ★追加：通路センターへの吸い込み (Snapping)
+            // ゴーストが通るルートから外れないように補正します
+            const centerX = Math.floor(this.x / ts) * ts + ts / 2;
+            const centerY = Math.floor(this.y / ts) * ts + ts / 2;
+            const snapSpeed = 0.15; 
+
+            if (Math.abs(Math.cos(moveAngle)) > 0.7) { 
+                // 左右移動中は、上下位置を中央へ
+                this.y += (centerY - this.y) * snapSpeed;
+            } else if (Math.abs(Math.sin(moveAngle)) > 0.7) {
+                // 上下移動中は、左右位置を中央へ
+                this.x += (centerX - this.x) * snapSpeed;
             }
         }
     }
@@ -2425,51 +2446,49 @@ class GameEngine {
     /** レベル(迷路)ごとの初期化と構築 */
     initLevel() {
         this.gameState = 'INIT';
-        this.director.resetForLevel(this.level);
+        // 難易度監督のリセット（もし実装されていれば）
+        if (this.director) this.director.resetForLevel(this.level);
         
-        // 迷路の生成 (レベルが上がるごとに少しずつ広く、複雑になる)
+        // 1. 迷路の生成：Lv1:15からLv5:23まで、毎レベル2ずつ大きくする
         const baseSize = 15;
-        const sizeIncrease = Math.min(10, Math.floor(this.level / 2) * 2);
+        const sizeIncrease = Math.min(8, (this.level - 1) * 2);
         this.maze = new MazeEngine(baseSize + sizeIncrease, baseSize + sizeIncrease);
         this.maze.buildLevel();
 
-        // プレイヤーの配置
+        // 2. プレイヤーの配置（現在のスコアと残機を引き継ぐ）
         this.player = new Player(this.maze);
         this.player.score = this.playerData.score;
         this.player.lives = this.playerData.lives;
 
-        // ゴーストの配置
+        // 3. 速度倍率の計算：Lv1で1.0、Lv5で1.5（追跡速度120→180）
+        // 毎レベル 0.125 ずつ増加
+        const speedMult = 1.0 + (this.level - 1) * 0.125;
+
+        // 4. ゴーストの配置（速度倍率を渡す）
         const cx = this.maze.ghostHouse.x;
         const cy = this.maze.ghostHouse.y;
         this.ghosts = [
-            new Blinky(this.maze, this.player, cx, cy),
-            new Pinky(this.maze, this.player, cx - 1, cy),
-            new Inky(this.maze, this.player, cx + 1, cy),
-            new Clyde(this.maze, this.player, cx, cy + 1)
+            new Ghost(this.maze, this.player, '#f00', cx, cy, speedMult),
+            new Ghost(this.maze, this.player, '#f0f', cx - 1, cy, speedMult),
+            new Ghost(this.maze, this.player, '#0ff', cx + 1, cy, speedMult),
+            new Ghost(this.maze, this.player, '#ffb852', cx, cy + 1, speedMult)
         ];
 
-        // ゴーストのベースパラメータにディレクターの補正を適用
-        const speedMult = this.director.getSpeedMultiplier();
-        const viewMult = this.director.getVisionMultiplier();
-       
-        // レンダラーの再構築
-        this.renderer = new Renderer(this.maze, this.textureGen);
-        
-        // UIのリセット
+        // 5. レンダラーとUIの再構築・リセット
+        this.renderer = new Renderer(this.maze);
         this.updateHUD();
         this.particles.particles = [];
         this.powerModeTimer = 0;
-        this.combo.endPowerMode();
+        if (this.combo) this.combo.endPowerMode();
 
-        // 画面演出
-        this.showCenterMessage(`LEVEL ${this.level}`, 'COMMENCING MISSION...', 2000);
+        // 6. 画面演出
+        this.showMsg(`LEVEL ${this.level}`, "COMMENCING MISSION...", 2000);
         
         setTimeout(() => {
             this.gameState = 'PLAYING';
             this.lastTime = performance.now();
         }, 2000);
     }
-
     /** クッキー(パワーエサ)取得時の処理 */
     triggerPowerMode() {
         this.powerModeTimer = GAME_CONFIG.GHOST_SCARED_TIME / 1000; // 秒に変換
@@ -2563,7 +2582,7 @@ class GameEngine {
 
     /** 当たり判定 (プレイヤー vs ゴースト) */
     checkCollisions() {
-        const hitRadius = GAME_CONFIG.TILE_SIZE * 0.4;
+        const hitRadius = GAME_CONFIG.TILE_SIZE * 0.5;
         
         for (let i = 0; i < this.ghosts.length; i++) {
             const ghost = this.ghosts[i];
