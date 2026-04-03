@@ -8,16 +8,25 @@
         /* ==========================================================================
            CSS RESET & BASE STYLES
            ========================================================================== */
-        * {
-            box-sizing: border-box;
+        /* ★重要：@importは必ず一番上に書く */
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+        html, body {
+            width: 100%;
+            height: 100%;
             margin: 0;
             padding: 0;
+            overflow: hidden;
+            background-color: #050505;
+        }
+
+        * {
+            box-sizing: border-box;
             user-select: none;
         }
 
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
-
         body {
+            color: #0ff;
             background-color: #050505;
             color: #0ff;
             font-family: 'Share Tech Mono', monospace;
@@ -30,367 +39,232 @@
         /* ==========================================================================
            CANVAS LAYERS
            ========================================================================== */
-        #game-container {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
+       #game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column; /* 縦に並べる */
+    background: #000;
+    /* スマホで画面が跳ねたりリロードされたりするのを防ぐ */
+    overscroll-behavior-y: contain;
+    touch-action: none;
+}
 
-        /* メインの3D描画用キャンバス */
-        #main-canvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-        }
+/* 上半分：3Dカメラエリア */
+#view-area {
+    position: relative;
+    flex: 1; /* 残りのスペースをすべて使う */
+    width: 100%;
+    overflow: hidden;
+    border-bottom: 2px solid #0ff;
+}
 
-        /* CRTスキャンラインエフェクト */
-        .scanlines {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(
-                to bottom,
-                rgba(255,255,255,0),
-                rgba(255,255,255,0) 50%,
-                rgba(0,0,0,0.2) 50%,
-                rgba(0,0,0,0.2)
-            );
-            background-size: 100% 4px;
-            z-index: 10;
-            pointer-events: none;
-            opacity: 0.6;
-        }
+/* 下半分：コントロールエリア */
+#control-area {
+    position: relative;
+    height: 40%; /* 下半分の高さを40%に指定 */
+    width: 100%;
+    background: #050505;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
 
-        /* ==========================================================================
-           UI PANELS (画像デザインの再現)
-           ========================================================================== */
-        .ui-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 20;
-            pointer-events: none;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
+/* メインキャンバス（view-areaいっぱいに表示） */
+#main-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
 
-        .neon-panel {
-            background: rgba(0, 20, 30, 0.4);
-            border: 2px solid #0ff;
-            border-radius: 8px;
-            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5), inset 0 0 15px rgba(0, 255, 255, 0.3);
-            backdrop-filter: blur(4px);
-            position: relative;
-        }
-
-        .panel-title {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            text-align: center;
-            font-size: 12px;
-            letter-spacing: 2px;
-            color: #0ff;
-            text-shadow: 0 0 5px #0ff;
-            transform: translateY(-50%);
-            background: #050505;
-            display: inline-block;
-            padding: 0 10px;
-            border-bottom: 1px solid #0ff;
-        }
-
-        /* Top Left: Proximity Radar */
+/* レーダー：コントロールエリアの背景として大きく表示 */
+/* レーダー：上部に移動し、範囲を限定 */
+        /* レーダー：下のエリアの「中央」に配置 */
         #radar-container {
             position: absolute;
-            top: 30px;
-            left: 30px;
-            width: 200px;
-            height: 200px;
+            top: 35%; /* 下エリアの中央付近 */
+            left: 47%;
+            transform: translate(-50%, -50%);
+            width: 110px; /* ボタンと被らないよう少しコンパクトに */
+            height: 110px;
+            opacity: 1.0;
+            z-index: 10;
+            border: 2px solid #0ff;
+            background: rgba(0, 10, 20, 0.9);
+            border-radius: 4px;             overflow: hidden;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
         }
-        #radar-canvas {
-            width: 100%;
-            height: 100%;
-            border-radius: 6px;
-        }
+        #radar-canvas { width: 100%; height: 100%; }
 
-        /* Top Right: Rear Camera */
-        #rear-camera-container {
+        /* ジョイスティック：左端に配置 */
+        #joystick-container {
             position: absolute;
-            top: 30px;
-            right: 30px;
-            width: 320px;
-            height: 180px;
+            bottom: 70px;
+            left: 25px;
+            width: 60px;
+            height: 150px;
+            background: rgba(0, 255, 255, 0.05);
+            border: 2px solid rgba(0, 255, 255, 0.2);
+            border-radius: 30px;
+            z-index: 100;
         }
-        #rear-canvas {
-            width: 100%;
-            height: 100%;
-            border-radius: 6px;
-        }
-
-        /* Bottom Left: Status Box */
-        #status-container {
-            position: absolute;
-            bottom: 30px;
-            left: 30px;
-            padding: 20px;
-            min-width: 280px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-        .status-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .status-label {
-            font-size: 14px;
-            color: #aaa;
-            letter-spacing: 2px;
-        }
-        .status-value-yellow {
-            font-size: 32px;
-            color: #ff0;
-            text-shadow: 0 0 10px #ff0;
-            font-weight: bold;
-        }
-        .status-value-cyan {
-            font-size: 20px;
-            color: #0ff;
-            text-shadow: 0 0 8px #0ff;
-        }
-
-        /* Bottom Right: Hi-Score & Lives */
-        #right-status-container {
-            position: absolute;
-            bottom: 30px;
-            right: 30px;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 15px;
-        }
-        .hi-score-box {
-            border: 1px solid #f0f;
-            border-radius: 20px;
-            padding: 5px 20px;
-            color: #f0f;
-            box-shadow: 0 0 10px rgba(255, 0, 255, 0.4), inset 0 0 5px rgba(255, 0, 255, 0.4);
-            font-size: 14px;
-            letter-spacing: 2px;
-            background: rgba(30, 0, 20, 0.6);
-        }
-        .lives-container {
-            display: flex;
-            gap: 10px;
-            padding: 10px 20px;
-            border-radius: 25px;
-        }
-        .life-icon {
-            width: 24px;
-            height: 24px;
-            background-color: #ff0;
-            border-radius: 50%;
-            clip-path: polygon(100% 74%, 44% 48%, 100% 21%, 100% 0, 0 0, 0 100%, 100% 100%);
-            box-shadow: 0 0 10px #ff0;
-        }
-
-        /* ==========================================================================
-           NOTIFICATIONS & TEXT ANIMATIONS
-           ========================================================================== */
-        #center-text-container {
+        #joystick-stick {
             position: absolute;
             top: 50%;
             left: 50%;
+            width: 50px;
+            height: 50px;
+            background: #0ff;
+            border-radius: 50%;
             transform: translate(-50%, -50%);
-            text-align: center;
-            z-index: 50;
-            pointer-events: none;
-        }
-        .main-message {
-            font-size: 48px;
-            color: #fff;
-            text-shadow: 0 0 20px #0ff, 0 0 40px #0ff;
-            margin-bottom: 10px;
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-        .sub-message {
-            font-size: 20px;
-            color: #ff0;
-            text-shadow: 0 0 10px #ff0;
-            opacity: 0;
-            transition: opacity 0.3s;
+            box-shadow: 0 0 15px #0ff;
         }
 
-        #achievement-container {
+        /* 回転ボタン：右側に寄せて配置 */
+        .turn-btn {
             position: absolute;
-            bottom: 150px;
-            right: 30px;
+            bottom: 60px; /* マップの下端に合わせる */
+            width: 70px;
+            height: 70px;
+            background: rgba(0, 255, 255, 0.1);
+            border: 2px solid #0ff;
+            color: #0ff;
+            border-radius: 50%;
             display: flex;
-            flex-direction: column;
-            gap: 10px;
-            align-items: flex-end;
-            z-index: 60;
-        }
-        .achievement-toast {
-            background: rgba(0, 50, 20, 0.8);
-            border-left: 4px solid #0f0;
-            padding: 10px 20px;
-            color: #fff;
-            font-size: 14px;
-            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
-            transform: translateX(120%);
-            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .achievement-toast.show {
-            transform: translateX(0);
-        }
-        .achievement-icon {
-            color: #0f0;
-            font-size: 20px;
-            text-shadow: 0 0 5px #0f0;
-        }
-
-        /* ==========================================================================
-           SCREENS (START / GAME OVER)
-           ========================================================================== */
-        .overlay-screen {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(8px);
-            display: flex;
-            flex-direction: column;
             justify-content: center;
             align-items: center;
-            z-index: 100;
-            transition: opacity 0.5s;
-        }
-        .hidden {
-            opacity: 0;
-            pointer-events: none;
-        }
-        .title-glow {
-            font-size: 64px;
-            color: #fff;
-            text-shadow: 0 0 10px #0ff, 0 0 20px #0ff, 0 0 40px #0ff, 0 0 80px #0ff;
-            margin-bottom: 20px;
-            letter-spacing: 5px;
-        }
-        .btn-start {
-            margin-top: 40px;
-            padding: 15px 40px;
             font-size: 24px;
-            font-family: inherit;
-            color: #000;
-            background: #0ff;
-            border: none;
-            cursor: pointer;
-            box-shadow: 0 0 15px #0ff;
-            transition: all 0.2s;
+            z-index: 100;
             pointer-events: auto;
-            text-transform: uppercase;
         }
-        .btn-start:hover {
-            background: #fff;
-            box-shadow: 0 0 25px #fff;
-            transform: scale(1.05);
+        #btn-turn-l { right: 105px; } /* 左回転ボタン */
+        #btn-turn-r { right: 25px; }  /* 右回転ボタン */
+        /* HUD：残機を左、スコアを右に */
+        #status-container {
+            position: absolute;
+            top: 15px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 0 20px;
+            z-index: 50;
         }
-        .btn-start:active {
-            transform: scale(0.95);
+        .lives-container { display: flex; gap: 8px; }
+        .life-icon { width: 20px; height: 20px; background: #ff0; border-radius: 50%; clip-path: polygon(100% 74%, 44% 48%, 100% 21%, 100% 0, 0 0, 0 100%, 100% 100%); }
+
+        /* タイトル画面 */
+        .overlay-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 3000; transition: opacity 0.5s;
         }
+        .title-glow { font-size: clamp(32px, 10vw, 54px); color: #fff; text-shadow: 0 0 20px #0ff; margin-bottom: 20px; }
+        .btn-start { padding: 15px 40px; font-family: inherit; background: #0ff; color: #000; border: none; font-size: 20px; cursor: pointer; box-shadow: 0 0 15px #0ff; }
+        .hidden { display: none !important; }
+/* --- 追加：画面中央のメッセージ表示設定 --- */
+        #center-text-container {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        .main-message {
+            font-size: clamp(40px, 12vw, 80px);
+            color: #fff;
+            text-shadow: 0 0 20px #0ff;
+            font-weight: bold;
+            opacity: 0;
+            transition: all 0.3s;
+        }
+        .sub-message {
+            font-size: clamp(16px, 4vw, 24px);
+            color: #0ff;
+            letter-spacing: 4px;
+            opacity: 0;
+            margin-top: 10px;
+        }
+
+        /* --- 追加：ダメージ演出用のフラッシュ --- */
         .warning-flash {
             position: absolute;
             top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(255, 0, 0, 0.3);
-            z-index: 40;
-            pointer-events: none;
             opacity: 0;
+            pointer-events: none;
+            z-index: 500;
             transition: opacity 0.1s;
         }
-    </style>
+</style>
 </head>
 <body>
 
 <div id="game-container">
-    <canvas id="main-canvas"></canvas>
-    
-    <div class="scanlines"></div>
-    <div id="damage-flash" class="warning-flash"></div>
+    <!-- 上半分：3Dビューエリア -->
+    <div id="view-area">
+        <canvas id="main-canvas"></canvas>
+        <div class="scanlines"></div>
+        <div id="damage-flash" class="warning-flash"></div>
+        <div id="achievement-container"></div>
+        <div id="center-text-container">
+            <div id="msg-main" class="main-message">READY</div>
+            <div id="msg-sub" class="sub-message">ENGAGE!!</div>
+        </div>
+    </div>
 
-    <div class="ui-layer">
-        
-        <div id="radar-container" class="neon-panel">
-            <div class="panel-title">PROXIMITY RADAR</div>
+    <!-- 下半分：操作エリア -->
+	<div id="control-area">
+        <!-- 上部HUD -->
+        <div id="status-container">
+            <div id="ui-lives" class="lives-container"></div>
+            <div style="text-align: right;">
+                <div style="font-size: 10px; opacity: 0.6;">SCORE</div>
+                <div id="ui-score" class="status-value-yellow" style="font-size: 26px; line-height: 1;">000000</div>
+                <div style="font-size: 10px; color: #0ff; margin-top: 4px;">LV <span id="ui-level">1</span> / <span id="ui-dots">000</span> DOTS</div>
+            </div>
+        </div>
+
+        <!-- 自分の周りだけ映すミニレーダー -->
+        <div id="radar-container">
             <canvas id="radar-canvas"></canvas>
         </div>
 
-        <div id="rear-camera-container" class="neon-panel">
-            <div class="panel-title">REAR CAMERA</div>
-            <canvas id="rear-canvas"></canvas>
+        <!-- 縦型スティック -->
+        <div id="joystick-container">
+            <div id="joystick-stick"></div>
         </div>
 
-        <div id="status-container" class="neon-panel">
-            <div class="status-row">
-                <span class="status-label">SCORE</span>
-                <span id="ui-score" class="status-value-yellow">000000</span>
-            </div>
-            <div class="status-row">
-                <span class="status-label">LEVEL <span id="ui-level" class="status-value-cyan">1</span></span>
-                <span class="status-label">DOTS <span id="ui-dots" class="status-value-cyan">00</span></span>
-            </div>
-        </div>
-
-        <div id="right-status-container">
-            <div class="hi-score-box">
-                HI-SCORE: <span id="ui-hiscore">000000</span>
-            </div>
-            <div id="ui-lives" class="lives-container neon-panel">
-                <div class="life-icon"></div>
-                <div class="life-icon"></div>
-                <div class="life-icon"></div>
-            </div>
-        </div>
+        <!-- 90度回転ボタン -->
+        <div id="btn-turn-l" class="turn-btn" onclick="return false;">◀</div>
+        <div id="btn-turn-r" class="turn-btn" onclick="return false;">▶</div>
     </div>
 
-    <div id="center-text-container">
-        <div id="msg-main" class="main-message">SYSTEM READY</div>
-        <div id="msg-sub" class="sub-message">ENGAGE!!</div>
-    </div>
-
-    <div id="achievement-container"></div>
-
+    <!-- スタート画面 -->
     <div id="start-screen" class="overlay-screen">
-        <h1 class="title-glow">PACRI-MAN 3D</h1>
-        <div style="color: #aaa; text-align: center; line-height: 1.8; margin-top: 20px; font-size: 14px;">
-            [W] 前進 / [S] 後退<br>
-            [A] 左に90°旋回 / [D] 右に90°旋回<br>
-            Mission:ゴーストを避けながら、すべてのドットを食べること.
+        <!-- タイトル -->
+        <h1 id="screen-title" class="title-glow">PACRI-MAN 3D</h1>
+        
+        <!-- ハイスコア -->
+        <div style="color: #f0f; font-size: 18px; margin-bottom: 30px; letter-spacing: 2px;">
+            HI-SCORE: <span id="ui-hiscore">000000</span>
         </div>
+
+        <!-- 操作説明 -->
+        <div style="color: #0ff; text-align: center; line-height: 1.8; margin-bottom: 40px; font-size: 14px;">
+            左スティック：前進・後退<br>
+            右ボタン：視点旋回<br>
+            <span style="color: #888; font-size: 12px;">全てのドットを回収して脱出せよ</span>
+        </div>
+
+        <!-- 起動ボタン -->
         <button id="btn-start" class="btn-start">INITIALIZE SYSTEM</button>
     </div>
-</div>
-
 <script>
 /**
  * ============================================================================
@@ -404,16 +278,16 @@
 const GAME_CONFIG = {
     TILE_SIZE: 64,          // 1マスのサイズ（酔い防止のため広め）
     FOV: Math.PI / 2.5,     // 視野角 (約72度)
-    RENDER_RAY_COUNT: 320,  // レンダリング解像度（負荷と画質のバランス）
-    MAX_DEPTH: 16,          // 描画距離（これ以上遠くは暗闇）
+    RENDER_RAY_COUNT: 300,  // レンダリング解像度（負荷と画質のバランス）
+    MAX_DEPTH: 12,          // 描画距離（これ以上遠くは暗闇）
     
     // プレイヤー設定
-    PLAYER_SPEED: 180,      // 移動速度 (ピクセル/秒)
+    PLAYER_SPEED: 160,      // 移動速度 (ピクセル/秒)
     TURN_SPEED: Math.PI * 2,// 旋回速度 (90度スナップ時のアニメーション用)
     
     // ゴースト設定
     GHOST_SPEED_NORMAL: 100,  // ゴーストの基本速度 (プレイヤーより少し遅い)
-    GHOST_SPEED_CHASE: 120,   // 発見時の追跡速度
+    GHOST_SPEED_CHASE: 110,   // 発見時の追跡速度
     GHOST_SPEED_SCARED: 80,   // イジケ状態の速度
     GHOST_SCARED_TIME: 8000,  // イジケ状態の持続時間(ms)
     
@@ -490,45 +364,75 @@ class MathUtils {
 // ----------------------------------------------------------------------------
 // 3. INPUT MANAGER (キーボード操作と90度スナップ制御)
 // ----------------------------------------------------------------------------
+
+
 class InputMgr {
     constructor() {
-        this.keys = {};
-        this.prevKeys = {};
+        this.keys = {}; 
+        this.stickY = 0; 
+        this.turnLeftTrigger = false;
+        this.turnRightTrigger = false;
         
-        // イベントリスナーの登録
-        window.addEventListener('keydown', (e) => this._onKeyDown(e));
-        window.addEventListener('keyup', (e) => this._onKeyUp(e));
+        this.touchIdStick = null;
+        this.stickStartPos = { y: 0 };
+
+        // タッチイベントの登録
+        window.addEventListener('touchstart', (e) => this._handleTouch(e), { passive: false });
+        window.addEventListener('touchmove', (e) => this._handleTouch(e), { passive: false });
+        window.addEventListener('touchend', (e) => this._handleTouch(e), { passive: false });
     }
 
-    _onKeyDown(e) {
-        // デフォルトのスクロール動作などを防止
-        if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-            e.preventDefault();
+    _handleTouch(e) {
+        if (e.cancelable) e.preventDefault();
+        const stickMax = 70; // 縦方向の最大移動量
+
+        // 指を離した時の処理
+        if (e.type === 'touchend' || e.type === 'touchcancel') {
+            for (let t of e.changedTouches) {
+                if (t.identifier === this.touchIdStick) {
+                    this.touchIdStick = null;
+                    this.stickY = 0;
+                    document.getElementById('joystick-stick').style.transform = 'translate(-50%, -50%)';
+                }
+            }
+            return;
         }
-        this.keys[e.code] = true;
+
+        const stickRect = document.getElementById('joystick-container').getBoundingClientRect();
+        
+        for (let t of e.touches) {
+            // 回転ボタンのタップ判定
+            if (e.type === 'touchstart') {
+                const el = document.elementFromPoint(t.clientX, t.clientY);
+                if (el) {
+                    if (el.id === 'btn-turn-l') { this.turnLeftTrigger = true; continue; }
+                    if (el.id === 'btn-turn-r') { this.turnRightTrigger = true; continue; }
+                }
+            }
+
+            // ジョイスティックの移動判定（縦のみ）
+            const isInsideStickArea = (t.clientX >= stickRect.left && t.clientX <= stickRect.right && t.clientY >= stickRect.top && t.clientY <= stickRect.bottom);
+            
+            if (this.touchIdStick === null && isInsideStickArea && e.type === 'touchstart') {
+                this.touchIdStick = t.identifier;
+                this.stickStartPos.y = t.clientY;
+            } else if (t.identifier === this.touchIdStick) {
+                const dy = t.clientY - this.stickStartPos.y;
+                const dist = Math.max(-stickMax, Math.min(stickMax, dy));
+                
+                // ★速度の微調整: 0.65を掛けてプレイヤーが速すぎないように制限
+                this.stickY = -(dist / stickMax) * 1;
+                
+                // 見た目のスティックを縦にだけ動かす
+                document.getElementById('joystick-stick').style.transform = `translate(-50%, calc(-50% + ${dist}px))`;
+            }
+        }
     }
 
-    _onKeyUp(e) {
-        this.keys[e.code] = false;
-    }
-
-    /** 毎フレーム呼ばれ、キーの「押された瞬間」を判定するための状態更新 */
-    update() {
-        // 前フレームの状態をコピー
-        this.prevKeys = { ...this.keys };
-    }
-
-    /** キーが現在押されているか */
-    isDown(code) {
-        return !!this.keys[code];
-    }
-
-    /** このフレームでキーが「押された瞬間」か (90度回転のトリガーに使用) */
-    isJustPressed(code) {
-        return !!this.keys[code] && !this.prevKeys[code];
-    }
+    update() {}
+    isDown(code) { return !!this.keys[code]; }
+    isJustPressed(code) { return !!this.keys[code]; }
 }
-
 // ----------------------------------------------------------------------------
 // 4. AUDIO ENGINE (Web Audio API & MML Parser)
 // ----------------------------------------------------------------------------
@@ -594,14 +498,10 @@ class AudioEngine {
     }
 
     /** 効果音: ゴーストを食べる音 */
-    playEatGhostSound() {
-        for(let i=0; i<3; i++) {
-            setTimeout(() => {
-                this.playTone(800 + (i*200), 'sine', 0.15, 0.8);
-            }, i * 100);
-        }
+playEatGhostSound() {
+        this.playTone(800, 'square', 0.2, 0.5);
+        setTimeout(() => this.playTone(1200, 'square', 0.2, 0.5), 50);
     }
-
     /** 効果音: スタート時のシステム起動音 */
     playStartSound() {
         this.playTone(440, 'square', 0.1);
@@ -781,12 +681,13 @@ class MazeEngine {
     }
 
     /** 完全な迷路を生成し、アイテムを配置するプロセスを実行 */
-    buildLevel() {
+    buildLevel(level) {
         this._initGrid();
         this._digMaze(1, 1);
         this._ensureLoops();
         this._buildGhostHouse();
-        this._placeItems();
+        // レベルを渡して配置するように変更
+        this._placeItems(level);
     }
 
     /** グリッドを壁(1)で初期化 */
@@ -940,41 +841,76 @@ class MazeEngine {
     }
 
     /** ドットとパワーエサを通路に配置する */
-    _placeItems() {
+    _placeItems(level) {
         this.items = [];
         this.totalDots = 0;
-        const powerPelletSpots = [
-            {x: 1, y: 1},
-            {x: this.width - 2, y: 1},
-            {x: 1, y: this.height - 2},
-            {x: this.width - 2, y: this.height - 2}
-        ];
+        const specialSpots = []; // 特殊アイテムを置いた場所を記録
 
-        for (let y = 1; y < this.height - 1; y++) {
-            for (let x = 1; x < this.width - 1; x++) {
-                if (Math.abs(x - this.ghostHouse.x) <= 2 && Math.abs(y - this.ghostHouse.y) <= 2) continue;
-                if (this.grid[y][x] === 0) {
-                    if(MathUtils.distance(x, y, this.spawnPoint.x, this.spawnPoint.y) < 2) continue;
-                    let isPower = false;
-                    for(const spot of powerPelletSpots) {
-                        if(Math.abs(x - spot.x) <= 1 && Math.abs(y - spot.y) <= 1) {
-                            isPower = true;
-                            powerPelletSpots.splice(powerPelletSpots.indexOf(spot), 1);
-                            break;
-                        }
+        // 1. パワーエサの基本位置を予約
+        const powerPelletSpots = [
+            {x: 1, y: 1}, {x: this.width - 2, y: 1},
+            {x: 1, y: this.height - 2}, {x: this.width - 2, y: this.height - 2}
+        ];
+        powerPelletSpots.forEach(s => specialSpots.push({x: s.x, y: s.y, type: 'POWER'}));
+
+        // 2. レベルに応じた特殊ドットの個数設定
+        let jammingCount = 0;
+        let signalCount = 0;
+        if (level === 3) jammingCount = 2;
+        if (level === 4) { jammingCount = 3; signalCount = 1; }
+        if (level >= 5) { jammingCount = 4; signalCount = 2; }
+
+        // 3. 特殊ドットを距離を保ちながら配置するヘルパー関数
+        const placeSpecial = (type, count) => {
+            let placed = 0;
+            let attempts = 0;
+            while (placed < count && attempts < 200) {
+                attempts++;
+                const rx = MathUtils.randomInt(1, this.width - 2);
+                const ry = MathUtils.randomInt(1, this.height - 2);
+                
+                // 通路であり、ハウス付近でなく、他の特殊アイテムから3マス以上離れていること
+                if (this.grid[ry][rx] === 0 && !this._isNearHouse(rx, ry)) {
+                    const tooClose = specialSpots.some(s => MathUtils.distance(rx, ry, s.x, s.y) < 4);
+                    if (!tooClose) {
+                        specialSpots.push({x: rx, y: ry, type: type});
+                        placed++;
                     }
-                    const type = isPower ? 'POWER' : 'DOT';
-                    this.items.push({
-                        id: `item_${x}_${y}`,
-                        gridX: x, gridY: y, type: type, active: true,
-                        x: x * GAME_CONFIG.TILE_SIZE + GAME_CONFIG.TILE_SIZE / 2,
-                        y: y * GAME_CONFIG.TILE_SIZE + GAME_CONFIG.TILE_SIZE / 2,
-                        z: isPower ? GAME_CONFIG.TILE_SIZE * 0.4 : GAME_CONFIG.TILE_SIZE * 0.6
-                    });
-                    this.totalDots++;
                 }
             }
+        };
+
+        placeSpecial('JAMMING', jammingCount);
+        placeSpecial('SIGNAL', signalCount);
+
+        // 4. 全てのマスを走査してドットを設置
+        for (let y = 1; y < this.height - 1; y++) {
+            for (let x = 1; x < this.width - 1; x++) {
+                // ハウス付近は除外
+                if (this._isNearHouse(x, y)) continue;
+                if (this.grid[y][x] !== 0) continue;
+                // スタート地点も除外
+                if (MathUtils.distance(x, y, this.spawnPoint.x, this.spawnPoint.y) < 2) continue;
+
+                // 予約された特殊地点かチェック
+                const special = specialSpots.find(s => s.x === x && s.y === y);
+                const type = special ? special.type : 'DOT';
+
+                this.items.push({
+                    id: `item_${x}_${y}`,
+                    gridX: x, gridY: y, type: type, active: true,
+                    x: x * GAME_CONFIG.TILE_SIZE + GAME_CONFIG.TILE_SIZE / 2,
+                    y: y * GAME_CONFIG.TILE_SIZE + GAME_CONFIG.TILE_SIZE / 2,
+                    z: (type === 'DOT') ? GAME_CONFIG.TILE_SIZE * 0.6 : GAME_CONFIG.TILE_SIZE * 0.4
+                });
+                this.totalDots++;
+            }
         }
+    }
+
+    // ハウス付近判定のヘルパーメソッド（_placeItemsの直後に追加してください）
+    _isNearHouse(x, y) {
+        return Math.abs(x - this.ghostHouse.x) <= 2 && Math.abs(y - this.ghostHouse.y) <= 2;
     }
 
   
@@ -984,6 +920,7 @@ class MazeEngine {
         return this.grid[gridY][gridX] === 1;
     }
 }
+
 
 // ----------------------------------------------------------------------------
 // 8. RENDERER (3D レイトレーシング＆UI描画エンジン)
@@ -995,37 +932,32 @@ class Renderer {
         this.ctx = this.mainCanvas.getContext('2d');
         this.radarCanvas = document.getElementById('radar-canvas');
         this.radarCtx = this.radarCanvas.getContext('2d');
-        this.rearCanvas = document.getElementById('rear-canvas');
-        this.rearCtx = this.rearCanvas.getContext('2d');
         this.resize();
         window.addEventListener('resize', () => this.resize());
     }
 
+    /** 画面リサイズ時の処理：投影距離を高さ基準に固定して横伸びを防止 */
     resize() {
-        this.w = window.innerWidth;
-        this.h = window.innerHeight;
+        const area = document.getElementById('view-area');
+        if (!area) return;
+        this.w = Math.floor(area.clientWidth * 1.5);
+	this.h = Math.floor(area.clientHeight * 1.5);
         this.mainCanvas.width = this.w;
         this.mainCanvas.height = this.h;
         this.zBuffer = new Float32Array(this.w);
-        this.rearCanvas.width = 280;
-        this.rearCanvas.height = 160;
-    }
+        
+        this.radarCanvas.width = 120;
+        this.radarCanvas.height = 120;
+
+        
+        this.projDist = (this.h * 0.5) / Math.tan(GAME_CONFIG.FOV / 2);    }
 
     render(player, entities) {
-        // 前方描画
+        // 前方描画のみ実行（HTMLに無い rearCanvas はエラーの元なので除外して正解です）
         this._drawFloorAndCeiling(this.ctx, this.w, this.h);
         this._castRays(player.x, player.y, player.angle, this.ctx, this.w, this.h, this.zBuffer);
         this._drawSprites(player, entities, this.ctx, this.w, this.h, this.zBuffer, player.angle);
         this._drawRadar(player, entities);
-
-        // 後方描画
-        const rw = this.rearCanvas.width;
-        const rh = this.rearCanvas.height;
-        const rz = new Float32Array(rw);
-        const rearAngle = MathUtils.normalizeAngle(player.angle + Math.PI);
-        this._drawFloorAndCeiling(this.rearCtx, rw, rh);
-        this._castRays(player.x, player.y, rearAngle, this.rearCtx, rw, rh, rz);
-        this._drawSprites(player, entities, this.rearCtx, rw, rh, rz, rearAngle);
     }
 
     _drawFloorAndCeiling(ctx, w, h) {
@@ -1040,7 +972,9 @@ class Renderer {
 
     _castRays(px, py, pa, ctx, cw, ch, zBuf) {
         const ts = GAME_CONFIG.TILE_SIZE;
-        const projDist = (cw / 2) / Math.tan(GAME_CONFIG.FOV / 2);
+        // ★修正：resizeで計算した正しい比率を使用
+        const projDist = this.projDist;
+
         for (let i = 0; i < cw; i++) {
             const cameraX = 2 * i / cw - 1;
             const rayDirX = Math.cos(pa) + Math.cos(pa + Math.PI/2) * Math.tan(GAME_CONFIG.FOV/2) * cameraX;
@@ -1061,16 +995,20 @@ class Renderer {
             const b = Math.max(0, 1 - pdist / (GAME_CONFIG.MAX_DEPTH * ts));
             ctx.fillStyle = side === 1 ? `rgb(0,${20*b},${30*b})` : `rgb(0,${30*b},${45*b})`;
             ctx.fillRect(i, ch/2 - lh/2, 1, lh);
+            
             if(pdist < GAME_CONFIG.MAX_DEPTH * ts) {
                 ctx.fillStyle = `rgba(0, 255, 255, ${b * 0.8})`;
-                ctx.fillRect(i, ch/2 - lh/2, 1, 2); ctx.fillRect(i, ch/2 + lh/2 - 2, 1, 2);
+                ctx.fillRect(i, ch/2 - lh/2, 1, 2); 
+                ctx.fillRect(i, ch/2 + lh/2 - 2, 1, 2);
             }
         }
     }
 
+    /** 8. RENDERER内の描画メソッドを完全に修復 (構文エラー解消版) */
     _drawSprites(player, entities, ctx, cw, ch, zBuf, viewAngle) {
         const ts = GAME_CONFIG.TILE_SIZE;
-        const projDist = (cw / 2) / Math.tan(GAME_CONFIG.FOV / 2);
+        const projDist = (ch * 0.5) / Math.tan(GAME_CONFIG.FOV / 2);
+
         const sprites = entities.filter(e => e.active).map(e => {
             const dx = e.x - player.x, dy = e.y - player.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
@@ -1078,27 +1016,53 @@ class Renderer {
             while (a < -Math.PI) a += Math.PI * 2; while (a >= Math.PI) a -= Math.PI * 2;
             return { e, dist, a };
         }).filter(s => s.dist < GAME_CONFIG.MAX_DEPTH * ts && Math.abs(s.a) < GAME_CONFIG.FOV);
+        
         sprites.sort((a, b) => b.dist - a.dist);
+        
         for (const s of sprites) {
             const cosA = Math.cos(s.a); if (cosA <= 0) continue;
             const dist = s.dist * cosA;
             const sx = (cw / 2) + Math.tan(s.a) * projDist;
+            
+            // 視界外または壁の向こう側ならスキップ
             if (sx < 0 || sx >= cw || dist >= zBuf[Math.floor(sx)]) continue;
+            
             const size = (ts / dist) * projDist;
             const scale = s.e.type === 'DOT' ? 0.2 : s.e.type === 'POWER' ? 0.4 : 0.8;
             const ds = size * scale;
             const b = Math.max(0, 1 - dist / (GAME_CONFIG.MAX_DEPTH * ts));
-            ctx.globalAlpha = b* 0.8;
+            ctx.globalAlpha = b * 0.8;
             const cy = ch / 2;
-            if (s.e.type === 'DOT' || s.e.type === 'POWER') {
-    const dotY = cy + (size * 0.35); // ★ 0.35を大きくするともっと床に近づきます
-    ctx.fillStyle = s.e.type === 'POWER' ? GAME_CONFIG.COLORS.POWER_PELLET : GAME_CONFIG.COLORS.DOT;
-    ctx.beginPath(); 
-    ctx.arc(sx, dotY, ds/2, 0, Math.PI*2); // ★ ここを cy から dotY に変える
-    ctx.fill();
-}
-            else if (s.e.type.startsWith('GHOST')) {
-                // ゴーストのディテール復元
+            
+            if (s.e.type === 'DOT' || s.e.type === 'POWER' || s.e.type === 'JAMMING' || s.e.type === 'SIGNAL') {
+                // ドット系の描画（床に置く）
+                const dotY = cy + (size * 0.35);
+                
+                // タイプに応じて色を決定
+                if (s.e.type === 'POWER') {
+                    ctx.fillStyle = GAME_CONFIG.COLORS.POWER_PELLET; // 薄緑
+                } else if (s.e.type === 'JAMMING') {
+                    ctx.fillStyle = '#0000ff'; // ジャミング：鮮やかな青
+                } else if (s.e.type === 'SIGNAL') {
+                    ctx.fillStyle = '#ff0000'; // 位置バレ：警告の赤
+                } else {
+                    ctx.fillStyle = GAME_CONFIG.COLORS.DOT; // 通常：黄色
+                }
+
+                ctx.beginPath(); 
+                ctx.arc(sx, dotY, ds/2, 0, Math.PI * 2); 
+                ctx.fill();
+                
+                // 特殊ドットには少し光らせる演出（お好みで）
+                if (s.e.type !== 'DOT') {
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = ctx.fillStyle;
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+            } else if (s.e.type.startsWith('GHOST')) {
+
+                // ゴースト：PC版の高品質描画を維持
                 ctx.fillStyle = s.e.state === 'SCARED' ? '#00f' : s.e.color;
                 ctx.beginPath();
                 ctx.arc(sx, cy - ds/4, ds/2, Math.PI, 0);
@@ -1109,7 +1073,9 @@ class Renderer {
                     ctx.lineTo(wx, wy);
                 }
                 ctx.lineTo(sx - ds/2, cy + ds/2); ctx.fill();
+                
                 if (s.e.state !== 'SCARED') {
+                    // 目玉の描画
                     ctx.fillStyle = '#fff';
                     ctx.beginPath(); ctx.arc(sx - ds/5, cy - ds/4, ds/6, 0, Math.PI*2); ctx.fill();
                     ctx.beginPath(); ctx.arc(sx + ds/5, cy - ds/4, ds/6, 0, Math.PI*2); ctx.fill();
@@ -1124,44 +1090,7 @@ class Renderer {
             ctx.globalAlpha = 1.0;
         }
     }
-/** 画面リサイズ時の処理：各キャンバスの解像度を決定する */
-    resize() {
-        this.w = window.innerWidth;
-        this.h = window.innerHeight;
-        this.mainCanvas.width = this.w;
-        this.mainCanvas.height = this.h;
-        this.zBuffer = new Float32Array(this.w);
-        
-        // ★マップ（レーダー）を 180x180 の正方形に固定
-        this.radarCanvas.width = 180;
-        this.radarCanvas.height = 180;
-        
-        // リアカメラの解像度
-        this.rearCanvas.width = 280;
-        this.rearCanvas.height = 160;
-    }
 
-    /** 描画のメイン処理 */
-    render(player, entities) {
-        // 前方描画
-        this._drawFloorAndCeiling(this.ctx, this.w, this.h);
-        this._castRays(player.x, player.y, player.angle, this.ctx, this.w, this.h, this.zBuffer);
-        this._drawSprites(player, entities, this.ctx, this.w, this.h, this.zBuffer, player.angle);
-        
-        // レーダー（マップ）の描画
-        this._drawRadar(player, entities);
-
-        // 後方カメラの描画
-        const rw = this.rearCanvas.width;
-        const rh = this.rearCanvas.height;
-        const rz = new Float32Array(rw);
-        const rearAngle = MathUtils.normalizeAngle(player.angle + Math.PI);
-        this._drawFloorAndCeiling(this.rearCtx, rw, rh);
-        this._castRays(player.x, player.y, rearAngle, this.rearCtx, rw, rh, rz);
-        this._drawSprites(player, entities, this.rearCtx, rw, rh, rz, rearAngle);
-    }
-
-    // --- (途中、_drawFloorAndCeiling / _castRays / _drawSprites はそのまま残してください) ---
 
     /** UI: プロキシミティ・レーダーの歪み修正版 (内部解像度に合わせる) */
     _drawRadar(player, entities) {
@@ -1420,7 +1349,13 @@ class FloatingUIManager {
         this.container.style.height = '100%';
         this.container.style.pointerEvents = 'none';
         this.container.style.zIndex = '30';
-        document.getElementById('game-container').appendChild(this.container);
+        
+        // ★修正：game-container ではなく view-area に追加する
+        // これで3Dキャンバスと座標が完全に一致します
+        const viewArea = document.getElementById('view-area');
+        if (viewArea) {
+            viewArea.appendChild(this.container);
+        }
         
         this.markers = new Map(); 
     }
@@ -1490,7 +1425,7 @@ class FloatingUIManager {
                 const cx = (canvasWidth / 2) + screenX;
                 
                 const ts = GAME_CONFIG.TILE_SIZE;
-                const zOffset = ((ts / 2) - ghost.z - (ts * 0.8)) / correctedDist * projDistance;
+                const zOffset = ((ts / 2) - ghost.z - (ts * 2)) / correctedDist * projDistance;
                 const cy = (canvasHeight / 2) + zOffset;
 
                 const baseFontSize = 4000; 
@@ -1547,40 +1482,40 @@ class Player {
         this._checkItemCollisions(particles);
     }
 
-    _handleRotation(dt, inputMgr) {
-        if (inputMgr.isJustPressed('KeyA') || inputMgr.isJustPressed('ArrowLeft')) {
+          _handleRotation(dt, inputMgr) {
+        // ボタン入力をチェックしてターゲット角度を90度ずつずらす
+        if (inputMgr.turnLeftTrigger) {
             this.targetAngle -= Math.PI / 2;
+            inputMgr.turnLeftTrigger = false; // 消費
+            if(typeof audio !== 'undefined') audio.playTone(400, 'sine', 0.05, 0.1);
         }
-        if (inputMgr.isJustPressed('KeyD') || inputMgr.isJustPressed('ArrowRight')) {
+        if (inputMgr.turnRightTrigger) {
             this.targetAngle += Math.PI / 2;
+            inputMgr.turnRightTrigger = false; // 消費
+            if(typeof audio !== 'undefined') audio.playTone(400, 'sine', 0.05, 0.1);
         }
 
         const diff = this.targetAngle - this.angle;
         if (Math.abs(diff) > 0.01) {
-            this.angle += diff * 15 * dt; 
+            this.angle += diff * 12 * dt; // 旋回速度を少し抑えて酔い防止
         } else {
             this.angle = this.targetAngle;
-            if(Math.abs(this.angle) >= Math.PI * 2) {
-                this.angle = this.angle % (Math.PI * 2);
-                this.targetAngle = this.targetAngle % (Math.PI * 2);
-            }
+            this.angle = MathUtils.normalizeAngle(this.angle);
+            this.targetAngle = MathUtils.normalizeAngle(this.targetAngle);
         }
     }
 
-    _handleMovement(dt, inputMgr) {
+_handleMovement(dt, inputMgr) {
         this.isMoving = false;
         this.makingNoise = false;
         let moveStep = 0;
 
-        // キー入力判定
-        if (inputMgr.isDown('KeyW') || inputMgr.isDown('ArrowUp')) {
-            moveStep = this.speed * dt;
+        // ★スマホ用：ジョイスティックの入力(stickY)を移動量に変換
+        // 遊び（0.05）を作って、指を離した時に勝手に動くのを防ぎます
+        if (inputMgr.stickY && Math.abs(inputMgr.stickY) > 0.05) {
+            moveStep = inputMgr.stickY * this.speed * dt;
             this.isMoving = true;
             this.makingNoise = true; 
-        } else if (inputMgr.isDown('KeyS') || inputMgr.isDown('ArrowDown')) {
-            moveStep = -this.speed * 0.7 * dt; 
-            this.isMoving = true;
-            this.makingNoise = true;
         }
 
         if (moveStep !== 0) {
@@ -1591,8 +1526,8 @@ class Player {
             const nx = this.x + Math.cos(moveAngle) * moveStep;
             const ny = this.y + Math.sin(moveAngle) * moveStep;
 
-            // ★解決策：移動方向（向き×進む方向）を考慮した符号計算
-            // これにより、後退時（moveStepがマイナス）も後ろ側の壁を正しく判定します
+            // 移動方向（向き×進む方向）を考慮した符号計算
+            // 前進でも後退でも、進行方向の壁を正しくチェックします
             const checkDirX = Math.sign(Math.cos(moveAngle) * moveStep);
             const checkDirY = Math.sign(Math.sin(moveAngle) * moveStep);
 
@@ -1603,17 +1538,16 @@ class Player {
                 this.y = ny;
             }
 
-            // ★追加：通路センターへの吸い込み (Snapping)
-            // ゴーストが通るルートから外れないように補正します
+            // 通路センターへの吸い込み (Snapping)
             const centerX = Math.floor(this.x / ts) * ts + ts / 2;
             const centerY = Math.floor(this.y / ts) * ts + ts / 2;
             const snapSpeed = 0.15; 
 
             if (Math.abs(Math.cos(moveAngle)) > 0.7) { 
-                // 左右移動中は、上下位置を中央へ
+                // 左右移動中は、上下の位置を中央に寄せる
                 this.y += (centerY - this.y) * snapSpeed;
             } else if (Math.abs(Math.sin(moveAngle)) > 0.7) {
-                // 上下移動中は、左右位置を中央へ
+                // 上下移動中は、左右の位置を中央に寄せる
                 this.x += (centerX - this.x) * snapSpeed;
             }
         }
@@ -1649,6 +1583,20 @@ class Player {
                     audio.playTone(1000, 'sine', 0.5, 1.0); 
                     window.dispatchEvent(new CustomEvent('powerPelletEaten'));
                 }
+                // ★追加：ジャミングドット（青）を食べた時
+                else if (item.type === 'JAMMING') {
+                    this.score += 100; // 少し高めのスコア
+                    this.dotsEaten++;
+                    audio.playTone(600, 'sawtooth', 0.3, 0.5); // 少し濁った音
+                    window.dispatchEvent(new CustomEvent('jammingItemEaten'));
+                }
+                // ★追加：位置バレドット（赤）を食べた時
+                else if (item.type === 'SIGNAL') {
+                    this.score += 200; // リスクが高い分、高スコア
+                    this.dotsEaten++;
+                    audio.playTone(300, 'square', 0.5, 0.8); // 警告のような低い音
+                    window.dispatchEvent(new CustomEvent('signalItemEaten'));
+                }
             }
         }
     }
@@ -1658,7 +1606,7 @@ class Player {
 // 13. STEALTH GHOST AI SYSTEM (視界、聴覚、巡回状態を持つ統合AI基盤)
 // ----------------------------------------------------------------------------
 class GhostBase {
-    constructor(maze, player, id, type, color, startGridX, startGridY, speedMult) { // 最後に「, speedMult」を追加
+    constructor(maze, player, id, type, color, startGridX, startGridY) {
         this.maze = maze;
         this.player = player;
         this.id = id;
@@ -1696,8 +1644,6 @@ class GhostBase {
         this.investigateTimer = 0;
         this.lostSightTimer = 0;
         this.pathUpdateTimer = 0;
-
-     	this.speedMult = speedMult; 
     }
 
     update(dt) {
@@ -1710,7 +1656,6 @@ class GhostBase {
         this._updateState(dt);
         this._moveAlongPath(dt);
     }
-
     // --- センサー（視覚と聴覚）の処理 ---
 /** センサーと自主的な判断ロジック */
     _checkSenses() {
@@ -1805,20 +1750,20 @@ class GhostBase {
     }
 
     // --- 状態マシンの更新 ---
-     _updateState(dt) {
+    _updateState(dt) {
         this.pathUpdateTimer -= dt;
 
         switch (this.state) {
             case 'PATROL':
-                this.speed = this.baseSpeed * this.speedMult; // ★修正
+                this.speed = this.baseSpeed;
                 this._handlePatrol();
                 break;
             case 'CHASE':
-                this.speed = this.chaseSpeed * this.speedMult; // ★修正
+                this.speed = this.chaseSpeed;
                 this._handleChase();
                 break;
             case 'INVESTIGATE':
-                this.speed = this.baseSpeed * this.speedMult; // ★修正
+                this.speed = this.baseSpeed;
                 this._handleInvestigate(dt);
                 break;
             case 'SCARED':
@@ -1826,7 +1771,7 @@ class GhostBase {
                 this._handleScared();
                 break;
             case 'EATEN':
-                this.speed = this.chaseSpeed * 2.5; 
+                this.speed = this.chaseSpeed * 2.5; // 超高速で帰還
                 this._handleEaten();
                 break;
         }
@@ -1992,11 +1937,11 @@ class GhostBase {
  * 視界が非常に長く狭い。マップの外周を時計回りに巡回する兵士。
  */
 class Blinky extends GhostBase {
-    constructor(maze, player, startX, startY, speedMult) { // ここに「, speedMult」
-    	super(maze, player, 'GHOST_BLINKY', 'GHOST_BLINKY', GAME_CONFIG.GHOST_COLORS.BLINKY, startX, startY, speedMult); // ここにも「, speedMult」
+    constructor(maze, player, startX, startY) {
+        super(maze, player, 'GHOST_BLINKY', 'GHOST_BLINKY', GAME_CONFIG.GHOST_COLORS.BLINKY, startX, startY);
         
         const ts = GAME_CONFIG.TILE_SIZE;
-        this.viewDistance = 20 * ts; // 超遠距離まで見える
+        this.viewDistance = 25 * ts; // 超遠距離まで見える
         this.fov = Math.PI / 4;      // ただし視界は45度と狭い
         this.hearingRadius = 2 * ts; // 耳はあまり良くない
 
@@ -2018,22 +1963,24 @@ class Blinky extends GhostBase {
  */
 class Pinky extends GhostBase {
     constructor(maze, player, startX, startY, speedMult) {
-    	super(maze, player, 'GHOST_PINKY', 'GHOST_PINKY', GAME_CONFIG.GHOST_COLORS.PINKY, startX, startY, speedMult);
+        super(maze, player, 'GHOST_PINKY', 'GHOST_PINKY', GAME_CONFIG.GHOST_COLORS.PINKY, startX, startY);
         
         const ts = GAME_CONFIG.TILE_SIZE;
         this.viewDistance = 8 * ts;  
         this.fov = Math.PI / 2;      
-        this.hearingRadius = 8 * ts; // 半径8マス以内の足音を感知する（壁貫通）
+        this.hearingRadius = 8 * ts; 
 
         // マップの内側を逆時計回りに巡回
         const w = maze.width;
         const h = maze.height;
         const inset = 4;
+        
+        // ★変更：巡回の形はそのままに、スタート直後は「右下」へ向かわせる
         this.patrolNodes = [
-            { x: inset, y: inset },
-            { x: inset, y: h - inset - 1 },
-            { x: w - inset - 1, y: h - inset - 1 },
-            { x: w - inset - 1, y: inset }
+            { x: w - inset - 1, y: h - inset - 1 }, // 1. 右下へ
+            { x: w - inset - 1, y: inset },         // 2. 右上へ
+            { x: inset, y: inset },                 // 3. 左上(プレイヤー付近)へ
+            { x: inset, y: h - inset - 1 }          // 4. 左下へ
         ];
     }
 }
@@ -2043,33 +1990,34 @@ class Pinky extends GhostBase {
  * 視界距離は短いが、視野角が180度以上あり、横を通り抜けようとするプレイヤーを見逃さない。
  */
 class Inky extends GhostBase {
-   constructor(maze, player, startX, startY, speedMult) {
-    	super(maze, player, 'GHOST_INKY', 'GHOST_INKY', GAME_CONFIG.GHOST_COLORS.INKY, startX, startY, speedMult);
+    constructor(maze, player, startX, startY, speedMult) {
+        super(maze, player, 'GHOST_INKY', 'GHOST_INKY', GAME_CONFIG.GHOST_COLORS.INKY, startX, startY);
         
         const ts = GAME_CONFIG.TILE_SIZE;
-        this.viewDistance = 6 * ts;  // 短い
-        this.fov = Math.PI * 1.2;    // 超広角(216度)
+        this.viewDistance = 6 * ts;  
+        this.fov = Math.PI * 1.2;    
         this.hearingRadius = 3 * ts; 
 
         // 左半分の特定の部屋やエリアを8の字に巡回
         const w = maze.width;
         const h = maze.height;
+        
+        // ★変更：巡回の形はそのままに、スタート直後はテリトリー内の「右上」へ向かわせる
         this.patrolNodes = [
-            { x: 2, y: Math.floor(h/2) },
-            { x: Math.floor(w/2)-2, y: 2 },
-            { x: 2, y: 2 },
-            { x: Math.floor(w/2)-2, y: Math.floor(h/2) }
+            { x: Math.floor(w/2)-2, y: 2 },               // 1. 右上（上の中央付近）へ
+            { x: 2, y: 2 },                               // 2. 左上(プレイヤー付近)へ
+            { x: 2, y: Math.floor(h/2) },                 // 3. 左の中央へ
+            { x: Math.floor(w/2)-2, y: Math.floor(h/2) }  // 4. 中央へ
         ];
     }
 }
-
 /**
  * CLYDE (オレンジ) - The Paranoid (右半分の警戒・不審者)
  * 挙動不審。巡回ポイントがランダムで、時折立ち止まっては突然振り返ったりする（Investigate状態を自発的に発動）。
  */
 class Clyde extends GhostBase {
-    constructor(maze, player, startX, startY, speedMult) {
-    	super(maze, player, 'GHOST_CLYDE', 'GHOST_CLYDE', GAME_CONFIG.GHOST_COLORS.CLYDE, startX, startY, speedMult);
+    constructor(maze, player, startX, startY) {
+        super(maze, player, 'GHOST_CLYDE', 'GHOST_CLYDE', GAME_CONFIG.GHOST_COLORS.CLYDE, startX, startY);
         
         const ts = GAME_CONFIG.TILE_SIZE;
         this.viewDistance = 7 * ts;  
@@ -2380,7 +2328,8 @@ class GameEngine {
         this.level = 1;
         this.lastTime = performance.now();
         this.powerModeTimer = 0;
-        
+        this.radarJammedTimer = 0; // ★追加：ジャミングの残り時間
+
         // 描画・UI系
         this.uiManager = new FloatingUIManager();
         this.particles = new ParticleSystem();
@@ -2400,8 +2349,36 @@ class GameEngine {
         };
 
         // イベントバインディング
-        this.ui.btnStart.addEventListener('click', () => this.bootSequence());
+        ['click', 'touchstart'].forEach(type => {
+            this.ui.btnStart.addEventListener(type, (e) => {
+                e.preventDefault();
+                this.bootSequence();
+            }, { passive: false });
+        });
         window.addEventListener('powerPelletEaten', () => this.triggerPowerMode());
+        
+        // ★追加：ジャミングアイテム（青）を食べた時
+        window.addEventListener('jammingItemEaten', () => {
+            this.radarJammedTimer = MathUtils.randomInt(5, 15); // 5〜15秒のランダム
+            this.showCenterMessage('RADAR JAMMED', 'SYSTEM INTERFERENCE...', 3000);
+        });
+
+        // ★追加：位置バレアイテム（赤）を食べた時
+        window.addEventListener('signalItemEaten', () => {
+            const px = Math.floor(this.player.x / GAME_CONFIG.TILE_SIZE);
+            const py = Math.floor(this.player.y / GAME_CONFIG.TILE_SIZE);
+            
+            // 全てのゴーストに現在のプレイヤーの位置を教え、そこへ向かわせる
+            this.ghosts.forEach(g => {
+                if (g.state !== 'EATEN') {
+                    g.state = 'INVESTIGATE';
+                    g.investigateTarget = new Vector2(px, py);
+                    g.path = []; // 現在のルートを捨てて再計算
+                    g.investigateTimer = 5; // 到着後、5秒間はその場を警戒する
+                }
+            });
+            this.showCenterMessage('SIGNAL COMPROMISED', 'GHOSTS ARE CLOSING IN!', 3000);
+        });
 
         // 初期UIセット
         this.ui.hiscore.innerText = this.saveSystem.data.highScore.toString().padStart(6, '0');
@@ -2412,28 +2389,28 @@ class GameEngine {
 
 /** 「INITIALIZE SYSTEM」ボタン押下時の演出と起動処理 */
     bootSequence() {
-        // 【修正】MENU だけでなく GAMEOVER の時も起動できるように変更
-        if (this.gameState !== 'MENU' && this.gameState !== 'GAMEOVER') return;
+        const validStates = ['MENU', 'GAMEOVER', 'RESTART_WAIT'];
+        if (!validStates.includes(this.gameState)) return;
         
+        const isRestart = (this.gameState === 'RESTART_WAIT');
         audio.resume();
         audio.playStartSound();
-        
         this.ui.btnStart.style.display = 'none';
-        this.ui.startScreen.style.background = 'rgba(0,0,0,1)';
         
         let glitchCount = 0;
         const glitchInterval = setInterval(() => {
             glitchCount++;
             this.ui.startScreen.style.opacity = glitchCount % 2 === 0 ? '0.2' : '1';
-            if (glitchCount > 6) {
+            if (glitchCount > 4) {
                 clearInterval(glitchInterval);
                 this.ui.startScreen.style.display = 'none'; 
                 this.ui.startScreen.classList.add('hidden');
-                this.startNewGame(); // ゲームリセット処理へ
+                if (isRestart) this.respawn(); else this.startNewGame();
             }
         }, 100);
     }
 
+    
     /** ゲーム全体の初期化 (スコアや残機のリセット) */
     startNewGame() {
         this.saveSystem.incrementStat('playCount');
@@ -2446,26 +2423,22 @@ class GameEngine {
     }
 
     /** レベル(迷路)ごとの初期化と構築 */
-    /** レベル(迷路)ごとの初期化と構築 (PC版・高品質AI対応) */
     initLevel() {
         this.gameState = 'INIT';
         if (this.director) this.director.resetForLevel(this.level);
         
-        // 1. 迷路の生成：Lv1:15からLv5:23まで、毎レベル2ずつ大きくする
         const baseSize = 15;
         const sizeIncrease = Math.min(8, (this.level - 1) * 2);
         this.maze = new MazeEngine(baseSize + sizeIncrease, baseSize + sizeIncrease);
         this.maze.buildLevel();
 
-        // 2. プレイヤーの配置
         this.player = new Player(this.maze);
         this.player.score = this.playerData.score;
         this.player.lives = this.playerData.lives;
 
-        // 3. 速度倍率の計算（Lv1:1.0 ～ Lv5:1.5）
         const speedMult = 1.0 + (this.level - 1) * 0.125;
 
-        // 4. ★重要：PC版は個別のAIクラス(Blinky, Pinky等)を使用する
+        // ★修正：new Ghost ではなく、定義した個別クラスを呼び出す
         const cx = this.maze.ghostHouse.x;
         const cy = this.maze.ghostHouse.y;
         this.ghosts = [
@@ -2475,7 +2448,6 @@ class GameEngine {
             new Clyde(this.maze, this.player, cx, cy + 1, speedMult)
         ];
 
-        // 5. システムリセット
         this.renderer = new Renderer(this.maze);
         this.updateHUD();
         this.particles.particles = [];
@@ -2489,6 +2461,7 @@ class GameEngine {
             this.lastTime = performance.now();
         }, 2000);
     }
+
     /** クッキー(パワーエサ)取得時の処理 */
     triggerPowerMode() {
         this.powerModeTimer = GAME_CONFIG.GHOST_SCARED_TIME / 1000; // 秒に変換
@@ -2536,7 +2509,12 @@ class GameEngine {
     updatePlaying(dt) {
         // AI監督の更新（誰かに追われているか？）
         const isChased = this.ghosts.some(g => g.state === 'CHASE');
-        this.director.update(dt, isChased);
+        if (this.director) this.director.update(dt, isChased);
+
+        // ★追加：ジャミングタイマーの更新
+        if (this.radarJammedTimer > 0) {
+            this.radarJammedTimer -= dt;
+        }
 
 // パワーモードのタイマー処理
         if (this.powerModeTimer > 0) {
@@ -2619,19 +2597,31 @@ class GameEngine {
         this.player.lives--;
         this.playerData.lives = this.player.lives;
         
-        audio.playTone(200, 'sawtooth', 1.0, 1.0); // 死亡音
+        if (typeof audio !== 'undefined') audio.playTone(200, 'sawtooth', 1.0, 1.0);
         
-        // 画面を赤く光らせるエフェクト
-        this.ui.damageFlash.style.opacity = '1';
-        setTimeout(() => this.ui.damageFlash.style.opacity = '0', 200);
+        // 画面フラッシュ演出
+        const flash = document.getElementById('damage-flash');
+        if (flash) {
+            flash.style.opacity = '1';
+            setTimeout(() => flash.style.opacity = '0', 150);
+        }
 
-        this.particles.spawn(this.player.x, this.player.y, this.player.z, '#ff0000', 50, 300);
-        this.showCenterMessage('CRITICAL DAMAGE', 'SYSTEM REBOOTING...', 3000);
+        this.showCenterMessage('SYSTEM ERROR', 'REBOOTING...', 3000);
 
-        // 3秒後にリスポーンまたはゲームオーバー
         setTimeout(() => {
             if (this.player.lives > 0) {
-                this.respawn();
+                // 自動で復活させず、ボタン画面を表示して待機する
+                this.gameState = 'RESTART_WAIT';
+                this.ui.startScreen.style.display = 'flex';
+                this.ui.startScreen.style.opacity = '1';
+                this.ui.startScreen.style.background = 'rgba(0, 20, 30, 0.8)';
+                this.ui.startScreen.classList.remove('hidden');
+                
+                document.getElementById('screen-title').innerText = 'SYSTEM RECOVERY';
+                document.getElementById('screen-title').style.color = '#0ff';
+                
+                this.ui.btnStart.innerText = 'RESTART SYSTEM';
+                this.ui.btnStart.style.display = 'block';
             } else {
                 this.handleGameOver();
             }
@@ -2728,7 +2718,7 @@ class GameEngine {
     }
 
     /** 毎フレームの描画統合 */
-    draw() {
+        draw() {
         // レンダラーに渡すエンティティリストの生成
         const entities = [
             ...this.maze.items,
@@ -2736,18 +2726,38 @@ class GameEngine {
             ...this.particles.getEntities()
         ];
         
-        // 3Dレンダリング
+        // 3Dレンダリングの実行
         this.renderer.render(this.player, entities);
         
-        // ★追加: フローティングUI(！マークや？マーク)の更新
-        const projDist = (this.renderer.mainCanvas.width / 2) / Math.tan(GAME_CONFIG.FOV / 2);
-        this.uiManager.update(
-            this.player, 
-            this.ghosts, 
-            this.renderer.mainCanvas.width, 
-            this.renderer.mainCanvas.height, 
-            projDist
-        );
+        // --- ★追加：ジャミング時のレーダー非表示処理 ---
+        const radarContainer = document.getElementById('radar-container');
+        if (radarContainer) {
+            // ジャミングタイマーが動いている間は、レーダーをほぼ見えなくする
+            if (this.radarJammedTimer > 0) {
+                radarContainer.style.opacity = '0.1'; // わずかに見える程度（ノイズ感）
+                radarContainer.style.filter = 'blur(2px)'; // ぼかしを入れて故障感を出す
+            } else {
+                radarContainer.style.opacity = '1.0';
+                radarContainer.style.filter = 'none';
+            }
+        }
+
+        // --- ★フローティングUI(！マークや？マーク)の更新（ズレ対策版） ---
+        const area = document.getElementById('view-area');
+        if (area) {
+            const dw = area.clientWidth; 
+            const dh = area.clientHeight;
+            // 廊下の広さ調整に使用している「0.5」を使って正確に位置を合わせます
+            const uiProjDist = (dh * 0.5) / Math.tan(GAME_CONFIG.FOV / 2);
+
+            this.uiManager.update(
+                this.player, 
+                this.ghosts, 
+                dw, 
+                dh, 
+                uiProjDist
+            );
+        }
     }
 
     /** HTML上のUI(HUD)のテキストやアイコンの更新 */
@@ -2793,17 +2803,17 @@ class GameEngine {
             this.ui.msgMain.style.opacity = '0';
             this.ui.msgSub.style.opacity = '0';
         }, duration);
+
     }
 
     /** プレイ中の行動に基づく実績(アチーブメント)の解除チェック */
-    checkAchievements() {
+        checkAchievements() {
         if (this.player.score >= 10000) achievements.unlock('score_10k', 'Score 10,000 Points', '🏅');
         if (this.level >= 5) achievements.unlock('level_5', 'Reach Sector 5', '🗺️');
         if (this.combo.comboCount >= 4) achievements.unlock('combo_4', 'Eat 4 Ghosts in one go!', '👻');
         if (this.director.playerStealthTime > 60) achievements.unlock('ninja', 'Unseen for 60 seconds', '🥷');
     }
 }
-
 // ============================================================================
 // BOOTSTRAP: DOM読み込み完了後にシステムを起動するエントリーポイント
 // ============================================================================
@@ -2815,7 +2825,6 @@ window.addEventListener('DOMContentLoaded', () => {
     console.log("Awaiting user input to commence boot sequence...");
 });
 
-// --- 第1部 ここまで ---
 </script>
 </body>
 </html>
